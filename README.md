@@ -4,6 +4,14 @@
 
 ---
 
+> [!TIP]
+> ### ⚡ Looking for a Single Master Document?
+> Read **[The All-in-One Master Interview Bible (`ALL_IN_ONE_MASTER_INTERVIEW_BIBLE.md`)](./ALL_IN_ONE_MASTER_INTERVIEW_BIBLE.md)** — All 25+ concepts structured strictly by **What? Why? Where? How & Tools?** in a single high-density cheat sheet.
+
+---
+
+---
+
 ## 🏛️ The 5 Pedagogical Layers of Mastery
 
 Every single guide in this repository is strictly structured across **5 layers of depth** to guarantee intuitive retention, architectural mastery, and staff-level interview readiness:
