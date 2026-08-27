@@ -1,189 +1,149 @@
-# 07. Vision Transformers (ViT), Swin & Multimodal LLM Architectures (CLIP, LLaVA)
+# 07. Vision & Multimodal Transformers: ViT, CLIP, LLaVA & Cross-Modal Attention
 
 ---
 
-## 🌟 Layer 1: The Intuition & Mental Model (ELI5)
+## 🌟 Layer 1: The Intuition & Mental Model (Developer Perspective)
 
-### The Mosaic Jigsaw Puzzle & The Universal Translator
-1. **Vision Transformer (ViT - The Mosaic Puzzle)**:
-   - For 10 years, computers processed images using Convolutional Neural Networks (CNNs), scanning pixel-by-pixel with tiny sliding magnifying glasses.
-   - ViT throws away convolutions. Instead, it takes a photograph and uses scissors to cut it into a grid of **$16 \times 16$ pixel square tiles (Patches)**.
-   - It treats each square tile exactly like a **Word** in a sentence!
-   - Tile 1 (top-left sky) attends to Tile 49 (bottom-right dog) across the image simultaneously using standard Transformer Self-Attention.
-2. **Multimodal Alignment (LLaVA & CLIP - The Two Friends)**:
-   - A Vision Encoder (e.g. CLIP/SigLIP) looks at an image and generates visual vectors.
-   - A Language LLM (e.g. LLaMA-3) understands only text vectors.
-   - A lightweight **Multimodal Projector (A 2-Layer MLP Bridge)** translates the visual vectors into the exact embedding dialect of the LLM, enabling the LLM to "see" and discuss the image as if it were text.
+- **The Big Picture**: Feeding images, video frames, and audio spectrograms directly into standard Transformer LLMs by slicing continuous 2D/3D pixel matrices into discrete 1D sequence tokens.
+- **The Vision Transformer (ViT - Dosovitskiy et al.)**:
+  - Takes a $224 \times 224 \times 3$ RGB image and slices it into a grid of non-overlapping $16 \times 16$ pixel patches ($14 \times 14 = 196$ patches total).
+  - Flattens each patch ($16 \times 16 \times 3 = 768$ numbers) and linearly projects it into a $D$-dimensional vector.
+  - To a Transformer backbone, **an image is simply a 196-token sequence of code/text**.
+- **LLaVA (Large Language and Vision Assistant - Multimodal Projector)**:
+  - Takes visual tokens from a pre-trained Vision Encoder (CLIP-ViT) and passes them through a 2-layer MLP Projection Adapter ($W_v$).
+  - Projects visual tokens into the **exact same embedding space** as text tokens, allowing LLaMA 3 to "see" images as regular prefix tokens.
+- **Why It Matters**: Powers automated UI code generation (Screenshot $\to$ React code), document OCR extraction, and visual debugging tools.
 
 ---
 
-## ⚙️ Layer 2: Core Architecture & Under-the-Hood Mechanics
+## ⚙️ Layer 2: Deep Theory & Under-the-Hood Mechanics
 
 ```mermaid
 flowchart TD
-    subgraph ViTPipeline["Vision Transformer (ViT) Ingestion Pipeline"]
-        RawImage["Raw Image: [3, 224, 224]"] --> PatchExtract["Patch Slicing: 16x16 Patches -> N = 196 Patches"]
-        PatchExtract --> LinearProj["Linear Projection: Patch Flatten [196, 768]"]
-        LinearProj --> PrependCLS["Prepend Learnable [CLS] Token -> [197, 768]"]
-        PrependCLS --> AddPos["Add 1D Positional Embeddings E_pos"]
-        AddPos --> TransformerEncoder["L x Transformer Encoder Blocks (MHA + MLP)"]
-        TransformerEncoder --> CLSOut["Extract Output [CLS] Token"]
-        CLSOut --> MLPHead["MLP Classification Head -> Class Logits"]
+    subgraph ViTPipeline["1. Vision Transformer (ViT) Patch Pipeline"]
+        RawImage["Raw RGB Image: H x W x C (e.g. 224x224x3)"] --> PatchSlice["Patch Slicing: Grid of (P x P) Patches (P=16)"]
+        PatchSlice --> Flatten["Flatten Patches: N = (HW / P^2) = 196 Tokens"]
+        Flatten --> LinearProj["Linear Projection E in R^{(P^2*C) x D}"]
+        LinearProj --> AddCLS["Prepend [CLS] Token + Add 1D Positional Embeddings"]
+        AddCLS --> ViTBlocks["Standard Transformer Encoder Blocks (Self-Attention)"]
     end
 
-    subgraph LLaVAPipeline["LLaVA Multimodal LLM Architecture"]
-        ImageInput[User Image] --> VisionEnc[CLIP / SigLIP ViT Backbone]
-        VisionEnc --> MLPBridge[2-Layer Linear / MLP Vision-to-Language Projector]
-        MLPBridge --> VisionTokens["Visual Embeddings: H_v [Tokens: 576, Dim: 4096]"]
-        
-        UserText["User Prompt: 'Describe this image'"] --> TextEmbed["Text Embeddings: H_t [Tokens: 12, Dim: 4096]"]
-        
-        VisionTokens & TextEmbed --> Concat["Concatenate [H_v, H_t]"]
-        Concat --> DecoderLLM["Autoregressive LLM (LLaMA-3 / Vicuna)"]
-        DecoderLLM --> Answer["Generated Text Description"]
+    subgraph LLaVAPipeline["2. LLaVA Multimodal Alignment Pipeline"]
+        VisionTokens["Visual Embeddings Z_v from CLIP (196 x 1024)"] --> MultiModalProj["2-Layer MLP Projector W_v (1024 -> 4096)"]
+        MultiModalProj --> AlignedVisual["Aligned Visual Tokens H_v in R^{196 x 4096}"]
+        TextTokens["Text Prompt Tokens H_q in R^{L x 4096}"] --> Concatenate["Concatenate: [H_v ; H_q]"]
+        Concatenate --> AutoregressiveLLM["LLaMA-3-8B Autoregressive Decoder"]
+        AutoregressiveLLM --> OutputResponse["Generated Text: 'This UI contains a broken CSS flexbox...'"]
     end
 ```
 
-### 1. Vision Transformer (ViT) Mathematical Formulation
-For an image $\mathbf{x} \in \mathbb{R}^{H \times W \times C}$ with patch size $P \times P$:
-1. Number of patches: $N = \frac{HW}{P^2}$ (e.g. $\frac{224 \times 224}{16 \times 16} = 196$).
-2. Linear Patch Projection: $\mathbf{x}_p \in \mathbb{R}^{N \times (P^2 C)} \cdot \mathbf{E}$ where $\mathbf{E} \in \mathbb{R}^{(P^2 C) \times D}$.
-3. Sequence Embedding:
-   $$\mathbf{z}_0 = \left[ \mathbf{x}_{\text{class}}; \, \mathbf{x}_p^1 \mathbf{E}; \, \mathbf{x}_p^2 \mathbf{E}; \dots; \, \mathbf{x}_p^N \mathbf{E} \right] + \mathbf{E}_{\text{pos}}$$
-4. The sequence of length $N+1$ passes through standard Transformer Encoders.
+### 1. Mathematical Mechanics of ViT Patch Tokenization
+Given an image $I \in \mathbb{R}^{H \times W \times C}$ and patch resolution $P \times P$:
+- Total token sequence length:
+  $$N = \frac{H \cdot W}{P^2} \quad (\text{e.g. } \frac{224 \times 224}{16 \times 16} = 196 \text{ tokens})$$
+- Patch embedding projection:
+  $$\mathbf{z}_0 = \left[ \mathbf{x}_{\text{class}}; \, \mathbf{x}_p^1 \mathbf{E}; \, \mathbf{x}_p^2 \mathbf{E}; \dots; \, \mathbf{x}_p^N \mathbf{E} \right] + \mathbf{E}_{\text{pos}}$$
+  where $\mathbf{E} \in \mathbb{R}^{(P^2 C) \times D}$ and $\mathbf{E}_{\text{pos}} \in \mathbb{R}^{(N+1) \times D}$.
 
-### 2. CLIP Contrastive Loss (Radford et al., 2021)
-Given a batch of $N$ `(image, text)` pairs, CLIP computes cosine similarities across all $N \times N$ pairs.
-It maximizes similarity of diagonal matching pairs while minimizing off-diagonal pairs using symmetric cross-entropy:
-$$\mathcal{L}_{\text{CLIP}} = \frac{1}{2} \left( \mathcal{L}_{\text{image}\to\text{text}} + \mathcal{L}_{\text{text}\to\text{image}} \right)$$
+### 2. CLIP Contrastive Dual-Encoder Alignment (Radford et al., 2021)
+- Encodes image batch $I$ with Vision Encoder $f(I)$ and text batch $T$ with Text Encoder $g(T)$.
+- Projects both to normalized embedding vectors $\mathbf{u}_i \in \mathbb{R}^d, \mathbf{v}_i \in \mathbb{R}^d$ ($||\mathbf{u}|| = ||\mathbf{v}|| = 1$).
+- Symmetric InfoNCE Loss:
+  $$\mathcal{L}_{\text{CLIP}} = -\frac{1}{2B} \sum_{i=1}^B \left( \log \frac{\exp(\mathbf{u}_i \cdot \mathbf{v}_i / \tau)}{\sum_{j=1}^B \exp(\mathbf{u}_i \cdot \mathbf{v}_j / \tau)} + \log \frac{\exp(\mathbf{v}_i \cdot \mathbf{u}_i / \tau)}{\sum_{j=1}^B \exp(\mathbf{v}_j \cdot \mathbf{u}_i / \tau)} \right)$$
+
+### 3. Dynamic High-Resolution AnyRes Slicing
+To prevent downsampling high-resolution $4\text{K}$ architecture diagrams or code screenshots to $224 \times 224$:
+- Slices the high-res image into a dynamic $2 \times 2$ grid of sub-images plus a downsampled global overview thumbnail.
+- Passes all 5 crops through ViT, generating $5 \times 196 = 980$ visual tokens to preserve crisp code text.
 
 ---
 
 ## 🏢 Layer 3: Real-Time Production Use Case & System Architecture
 
-### Scenario: Real-Time Autonomous Retail Checkout Vision Agent
-Processing an overhead 4K store camera feed to detect grocery cart items, read small price labels, and compute final invoice in $<200\text{ms}$.
+### Scenario: Automated UI Bug & Figma-to-React Code Synthesizer (Vision LLM)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Shopper as Customer at Self-Checkout
-    participant Cam as Overhead 4K Camera Feed
-    participant Preproc as Decord / OpenCV Patch Preprocessor
-    participant ViT as SigLIP Vision Transformer (ViT-SO400M)
-    participant Projector as Multimodal MLP Projector
-    participant VLM as LLaVA-LLaMA-3-8B VLM Engine
+    actor Dev as Frontend Developer
+    participant Ingest as Image Ingestion API
+    participant CLIP as CLIP-ViT-L/14 (Patch Tokenizer)
+    participant Proj as MLP Multimodal Projector
+    participant LLM as LLaVA / Claude 3.5 Sonnet
 
-    Cam->>Preproc: Ingest High-Res Frame
-    Preproc->>ViT: Sliced Grid: 4x Sub-image Patches (AnyRes)
-    ViT->>ViT: Extract 1,152 High-Density Visual Feature Tokens
-    ViT->>Projector: Forward Visual Feature Tensors
-    Projector->>VLM: Injected Visual Tokens + System Prompt ("Identify all items and quantities")
-    VLM-->>VLM: Autoregressive Decode with Function Calling
-    VLM-->>Shopper: "Detected: 2 Organic Honeycrisp Apples ($3.50), 1 Almond Milk ($4.20). Total: $7.70."
+    Dev->>Ingest: Upload UI Bug Screenshot (1920x1080) + "Generate Tailwind React code"
+    Ingest->>Ingest: AnyRes Crop: 4 Local Patches + 1 Global Overview
+    Ingest->>CLIP: Forward Image Crops -> Extract 980 Vision Tokens
+    CLIP->>Proj: Project Visual Channels: 1024 -> 4096 (LLM Hidden Dimension)
+    Proj->>LLM: Prepend 980 Visual Tokens to User Prompt
+    LLM->>LLM: Autoregressive Decoder Cross-Attends to Visual Layout Tokens
+    LLM-->>Dev: Return Clean Tailwind React Component (`<div className="flex justify-between...">`)
 ```
 
 ---
 
 ## 🛠️ Layer 4: Production Tech Stack & Practical Code
 
-### Production Stack
-- **Backbones**: `timm` (PyTorch Image Models), `open-clip-torch`, `transformers`.
-- **Multimodal Engines**: `LLaVA`, `vLLM` (Multimodal serving support), `Qwen2-VL`.
+### Production Tech Stack
+- **Vision Transformers**: `timm` (PyTorch Image Models), `torchvision`.
+- **Multimodal Models**: `transformers` (`LlavaForConditionalGeneration`, `CLIPModel`).
 
-### Production Example: Complete Vision Transformer (ViT) Patch Embedding & Transformer Block in PyTorch
+### Production Code: PyTorch Patch Embedding Module for Vision Transformers
 
 ```python
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 
-class PatchEmbedding(nn.Module):
+class ProductionPatchEmbedding(nn.Module):
     """
-    Slices an image into non-overlapping PxP patches and projects them to embedding dimension D.
-    Implemented efficiently via a 2D Convolution with stride equal to patch size.
+    Slices 2D images into 1D token sequences using a 2D Convolution with stride = patch_size.
     """
-    def __init__(self, in_channels: int = 3, patch_size: int = 16, emb_dim: int = 768):
+    def __init__(self, img_size: int = 224, patch_size: int = 16, in_channels: int = 3, embed_dim: int = 768):
         super().__init__()
+        self.img_size = img_size
         self.patch_size = patch_size
+        self.num_patches = (img_size // patch_size) ** 2 # (224 // 16)^2 = 196
+        
+        # 2D Conv with kernel_size=patch_size and stride=patch_size achieves exact patch projection
         self.proj = nn.Conv2d(
             in_channels=in_channels,
-            out_channels=emb_dim,
+            out_channels=embed_dim,
             kernel_size=patch_size,
             stride=patch_size
         )
+        self.cls_token = nn.Parameter(torch.zeros(1, 1, embed_dim))
+        self.pos_embed = nn.Parameter(torch.zeros(1, self.num_patches + 1, embed_dim))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # Input shape: [Batch, 3, H, W]
-        x = self.proj(x) # [Batch, emb_dim, H/P, W/P]
-        x = x.flatten(2).transpose(1, 2) # [Batch, NumPatches, emb_dim]
+        # x shape: [Batch, 3, 224, 224]
+        batch_size = x.shape[0]
+        
+        # 1. Project patches: [Batch, embed_dim, 14, 14] -> flatten to [Batch, embed_dim, 196]
+        patches = self.proj(x).flatten(2).transpose(1, 2) # [Batch, 196, embed_dim]
+        
+        # 2. Prepend [CLS] token and add learned 1D positional embeddings
+        cls_tokens = self.cls_token.expand(batch_size, -1, -1)
+        x = torch.cat((cls_tokens, patches), dim=1) # [Batch, 197, embed_dim]
+        x = x + self.pos_embed
         return x
 
-
-class VisionTransformerBackbone(nn.Module):
-    """
-    Complete standalone Vision Transformer (ViT) Feature Extractor.
-    """
-    def __init__(self, img_size: int = 224, patch_size: int = 16, emb_dim: int = 768, depth: int = 6, n_heads: int = 12):
-        super().__init__()
-        self.patch_embed = PatchEmbedding(in_channels=3, patch_size=patch_size, emb_dim=emb_dim)
-        num_patches = (img_size // patch_size) ** 2
-        
-        # Learnable [CLS] token and 1D Position Embeddings
-        self.cls_token = nn.Parameter(torch.zeros(1, 1, emb_dim))
-        self.pos_embed = nn.Parameter(torch.randn(1, num_patches + 1, emb_dim) * 0.02)
-        
-        # Transformer Encoder Blocks
-        encoder_layer = nn.TransformerEncoderLayer(
-            d_model=emb_dim,
-            nhead=n_heads,
-            dim_feedforward=emb_dim * 4,
-            activation="gelu",
-            batch_first=True,
-            norm_first=True
-        )
-        self.transformer = nn.TransformerEncoder(encoder_layer, num_layers=depth)
-        self.norm = nn.LayerNorm(emb_dim)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        batch_size = x.shape[0]
-        # 1. Patch Embedding
-        patches = self.patch_embed(x) # [B, 196, 768]
-        
-        # 2. Prepend CLS token and Add Positional Embedding
-        cls_tokens = self.cls_token.expand(batch_size, -1, -1)
-        x = torch.cat([cls_tokens, patches], dim=1) # [B, 197, 768]
-        x = x + self.pos_embed
-        
-        # 3. Transformer Forward Pass
-        x = self.transformer(x)
-        x = self.norm(x)
-        
-        # 4. Return [CLS] representation for classification/projector
-        return x[:, 0]
-
-
-# Verification & Sanity Check
+# Verification
 if __name__ == "__main__":
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    vit = VisionTransformerBackbone(img_size=224, patch_size=16, emb_dim=768, depth=4, n_heads=8).to(device)
-    
-    dummy_img = torch.randn(2, 3, 224, 224, device=device)
-    features = vit(dummy_img)
-    print(f"Input Image: {dummy_img.shape} -> ViT Output Features: {features.shape}")
-    assert features.shape == (2, 768), "Incorrect ViT CLS output feature shape!"
+    patch_embed = ProductionPatchEmbedding().to(device)
+    dummy_image = torch.randn(2, 3, 224, 224, device=device)
+    token_sequence = patch_embed(dummy_image)
+    print(f"ViT Output Token Sequence Shape: {token_sequence.shape} (Ready for Standard Transformer)")
 ```
 
 ---
 
 ## 🚨 Layer 5: Edge Cases, Failure Modes & Staff-Level War Stories
 
-### 1. High-Resolution Quadratic Patch Explosion
-- **What happens**: Slicing a 4K image ($3840 \times 2160$) into $16 \times 16$ patches yields **32,400 visual tokens**. Passing 32,400 tokens into self-attention requires 100GB of VRAM for a single image, causing instant failure.
-- **Production Solution**: Use **Dynamic AnyRes Slicing (as in LLaVA-1.6 and Qwen2-VL)**:
-  - Downsample the global image to $336 \times 336$ (1 patch), and extract only high-resolution crops for zoomed sub-regions.
-  - Implement a **2D Spatial Pixel Unshuffle / Downsampling Resampler** to merge every $2 \times 2$ patch neighborhood into 1 token ($4\times$ token reduction).
-
-### 2. Lack of Inductive Bias on Small Datasets
-- **What happens**: Unlike CNNs (which natively encode translation invariance and spatial locality), ViT has zero built-in assumptions about 2D image physics. Training ViT from scratch on tiny datasets (e.g. 5,000 images) results in severe overfitting and 40% worse accuracy than a basic ResNet.
-- **Staff-Level Fix**: Never train ViT from scratch on small datasets. Always fine-tune pre-trained weights (e.g. Google ViT / SigLIP pre-trained on JFT-300M / LAION-5B).
+- **Low-Resolution OCR Degradation in Dense Documents**:
+  - *Symptom*: Vision model hallucinates numbers when reading small font in a $1080\text{p}$ receipt or financial invoice.
+  - *Root Cause*: Resizing a $1920\times 1080$ image to $224\times 224$ blurs 8pt fonts into unreadable pixel blobs.
+  - *Staff-Level Fix*: Enforce **AnyRes High-Resolution Tiling** (e.g. LLaVA-NeXT / Qwen2-VL) or crop document regions into $448\times 448$ sub-tiles.
+- **Visual Token Bloat in Multi-Image Contexts**:
+  - *Symptom*: Ingesting 10 video frames creates $10 \times 980 = 9,800$ tokens, filling context and slowing inference.
+  - *Staff-Level Fix*: Apply a **Spatial Pooling Convolution ($2\times 2$ stride 2)** to compress 4 visual tokens into 1 token ($75\%\text{ token reduction}$) before feeding into the LLM decoder.

@@ -2,17 +2,17 @@
 
 ---
 
-## 🌟 Layer 1: The Intuition & Mental Model (ELI5)
+## 🌟 Layer 1: The Intuition & Mental Model (Developer Perspective)
 
-- **The Big Picture**: A systematic engineering discipline designed to prove software works correctly, securely, and reliably under real-world traffic before shipping to paying customers.
-- **The Aircraft Manufacturing Quality Protocol**:
-  - **Unit Testing (Testing the Bolt)**: Testing a single fuel pressure sensor in isolation on a laboratory workbench to verify voltage output.
-  - **Integration Testing (Testing the Pump Attached to the Engine)**: Bolting the sensor, fuel pump, and engine together on a test stand to verify they communicate via data bus.
-  - **End-to-End / E2E Testing (The Full Flight Test)**: Test pilots fly the entire aircraft through simulated storms, takeoff, and landing to verify all 50,000 systems cooperate.
-  - **UAT - User Acceptance Testing (Passenger Trial)**: Airline crew tests seat recline, Wi-Fi speed, and cabin lighting to verify business satisfaction.
-  - **Smoke Testing (The Ignition Check)**: Turn the key—does the engine catch fire immediately? If yes, abort deployment.
-  - **Sanity Testing (The Post-Fix Check)**: You patched the left wing flap; you test *only* the left wing flap to confirm the fix works.
-- **Why It Matters**: Prevents catastrophic production outages, revenue losses, and security breaches.
+- **The Big Picture**: A systematic engineering discipline designed to prove software microservices work correctly, securely, and reliably under real-world traffic before deploying to production.
+- **The Stripe Payment Processing Test Architecture**:
+  - **Unit Testing (Testing the Tax Algorithm)**: Testing a pure function `calculate_vat_tax(amount: Decimal, country: str) -> Decimal` in isolation on a developer laptop in $<2\text{ms}$.
+  - **Integration Testing (Testing the DB Transaction)**: Testing the Payment Service connected to an ephemeral PostgreSQL database via **Testcontainers** to verify SQL rollback constraints when a balance is insufficient.
+  - **End-to-End / E2E Testing (The Full Checkout Flow)**: Headless browser (Playwright) opens `https://shop.example.com`, adds an item to cart, fills Stripe credit card iframe, submits order, and asserts that the order confirmation webhook fires.
+  - **UAT - User Acceptance Testing (Merchant Dashboard)**: Finance teams test refund disbursement and monthly CSV exports to verify business requirements.
+  - **Smoke Testing (The Health Check)**: Immediately after deploying to Kubernetes, query `GET /healthz` and verify the container establishes database connections before routing live customer traffic.
+  - **Sanity Testing (The Hotfix Verification)**: You just patched a regex bug in Canadian postal code validation; you run tests *only* against Canadian postal code test cases to confirm the fix before deploying.
+- **Why It Matters**: Prevents catastrophic production outages, data corruption, and financial losses.
 
 ---
 

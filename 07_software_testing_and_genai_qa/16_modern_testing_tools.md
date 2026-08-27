@@ -2,15 +2,15 @@
 
 ---
 
-## 🌟 Layer 1: The Intuition & Mental Model (ELI5)
+## 🌟 Layer 1: The Intuition & Mental Model (Developer Perspective)
 
-- **The Big Picture**: The modern software engineer's diagnostic and automation toolkit for verifying browser UI, network requests, performance, and unit logic.
-- **The Automotive Diagnostic Garage Analogy**:
-  - **Chrome DevTools (The Multi-Meter & Live Oscilloscope)**: Plugged directly into the running car engine. You can inspect live electrical voltages (DOM), listen to the fuel pump timing (Network tab), and profile battery heat (Performance profiling).
-  - **Playwright (The Robotic Test Driver)**: Sits in the driver's seat, pushes pedals, turns the wheel, clicks touchscreen buttons, and drives the vehicle across three distinct terrains (Chromium, Firefox, Safari/WebKit) with millimeter precision.
-  - **Puppeteer (The Specialized Track Sensor)**: A fast, direct robotic arm built specifically for Chromium to take high-speed photos, PDFs, and telemetry.
-  - **Jest / Vitest (The High-Speed Engine Dyno)**: Spins the standalone uninstalled engine motor on a workbench at 10,000 RPM in 200 milliseconds without needing the car chassis.
-- **Why It Matters**: Enables continuous cross-browser verification and eliminates UI regression bugs.
+- **The Big Picture**: The modern software engineer's automation and diagnostic toolkit for verifying browser UI, WebSocket protocols, API contracts, and memory leak profiles.
+- **The Developer Automation & Debugging Suite**:
+  - **Chrome DevTools (The Runtime Diagnostic Inspector)**: Directly attaches to the running V8 JavaScript engine. Inspects live DOM node mutations, debugs async stack traces, captures network HAR timing waterfalls, and profiles memory heap retention leaks.
+  - **Playwright (The Multi-Browser WebSocket Engine)**: Runs automated user sessions across Chromium, Firefox, and WebKit through a single persistent WebSocket connection, with built-in auto-waiting and isolated session contexts.
+  - **Puppeteer (The Specialized Chromium Headless SDK)**: Directly drives Chromium via Chrome DevTools Protocol (CDP) for high-speed PDF generation, server-side rendering (SSR), and visual regression snapshots.
+  - **Jest / Vitest (The Parallel In-Memory Unit Runner)**: Executes TypeScript unit and component tests inside a fast virtual JSDOM environment in parallel worker threads without the overhead of spinning up a full browser.
+- **Why It Matters**: Enables continuous cross-browser verification, prevents UI regressions, and isolates frontend state bugs.
 
 ---
 

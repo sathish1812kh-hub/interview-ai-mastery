@@ -2,18 +2,18 @@
 
 ---
 
-## 🌟 Layer 1: The Intuition & Mental Model (ELI5)
+## 🌟 Layer 1: The Intuition & Mental Model (Developer Perspective)
 
-- **The Big Picture**: The organizational operating system that coordinates hundreds of software engineers, turning chaotic business ideas into high-velocity, bug-free production software releases.
-- **The Airport Flight Control Tower & Maintenance Hangar**:
-  - **The Radar Flight Board (Jira & GitHub Issues)**: Every flight (feature, bug, or security hotfix) has a dedicated flight card. You can see at a glance: Which plane is waiting on the runway (**Backlog**), which plane is actively fueling (**In Progress**), which plane is undergoing FAA safety inspection (**Code Review & QA**), and which plane has landed safely (**Done / Released**).
-  - **Epics, Stories, and Tasks (The Travel Hierarchy)**:
-    - **Epic (The Whole Vacation)**: *"Launch European Flight Operations"*.
-    - **User Story (The Passenger Need)**: *"As a passenger, I want to book direct flights from NYC to Paris."*
-    - **Task (The Engineering Blueprint)**: *"Configure Boeing 777 fuel range calculations in navigation database."*
-    - **Bug (The Malfunction)**: *"Cabin display showing temperature in Kelvin instead of Celsius."*
-  - **The Black Box Flight Recorder (Git Traceability)**: Every commit and review is cryptographically linked to the flight ticket for 100% audit compliance.
-- **Why It Matters**: Prevents engineering chaos, missed deadlines, and un-tracked production bugs.
+- **The Big Picture**: The production release and traceability pipeline that coordinates hundreds of software engineers, connecting customer bug reports to Git pull requests, CI/CD automated test runs, and zero-downtime releases.
+- **The Developer Issue & Release Tracking Pipeline**:
+  - **Issue Backlog (Jira / GitHub Issues)**: Every user story, technical refactor, and security patch has a dedicated tracking ticket with acceptance criteria.
+  - **The Hierarchy of Work**:
+    - **Epic**: Large multi-month initiative (e.g. *"Migrate Payment Microservice to Stripe Elements"*).
+    - **User Story**: User-facing deliverable (e.g. *"As a shopper, I want to save multiple credit cards to my profile"*).
+    - **Engineering Task**: Concrete technical implementation (e.g. *"Add `saved_payment_methods` table schema migration in PostgreSQL"*).
+    - **Bug Ticket**: Defect report with environment, stack trace, and reproduction steps (e.g. *"Stripe webhook returns HTTP 500 when idempotency key is reused"*).
+  - **Traceability Bridge**: Every Git commit (`git commit -m "PROJ-102: Fix webhook idempotency"`) is cryptographically linked to the Jira issue, triggering automated stage transitions upon PR merge.
+- **Why It Matters**: Prevents merge conflicts, enables fast hotfix deployments during outages, and ensures SOC2/SOX compliance auditability.
 
 ---
 
